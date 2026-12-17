@@ -14,7 +14,10 @@ Both Claude Code and CodeBuddy support project-scoped MCP servers via a `.mcp.js
 ```json
 {
   "mcpServers": {
-    "filesystem": { "command": "npx", "-y", "@modelcontextprotocol/server-filesystem", "/tmp" }
+    "filesystem": {
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "/tmp"]
+    }
   }
 }
 ```
