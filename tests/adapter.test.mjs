@@ -249,3 +249,186 @@ test('concurrent enable calls are serialized and never double-register', async (
   assert.equal(ctx.mcpManager.live.has(regName), true)
   assert.equal(ctx.mcpManager.registerCalls.filter(([n]) => n === regName).length, 2)
 })
+
+test('status route: snapshot lists declared servers with enabled flag and never leaks secrets', async () => {
+  const ctx = fakeContext()
+  let route
+  ctx.inject = (names, callback) => { ctx.injected = names; callback(ctx) }
+  ctx.webServer = { register(spec) { route = spec; return () => { route = undefined } } }
+  ctx.mcpManager.list = () => ([
+    { name: registrationName('echo', ctx.workingDirectory.get()), configured: false, status: { state: 'connected', toolCount: 3, connectedAt: 1 } },
+  ])
+  apply(ctx)
+  const ws = await import('node:fs/promises').then(fs => fs.mkdtemp(path.join(process.env.TEMP ?? '/tmp', 'mcp-adv-')))
+  await import('node:fs/promises').then(fs => fs.writeFile(path.join(ws, '.mcp.json'), JSON.stringify({
+    mcpServers: {
+      echo: { command: 'node', args: ['-e', 'SECRET_ARG'], env: { API_KEY: 'TOP_SECRET' } },
+      web: { url: 'https://example.com/mcp', headers: { Authorization: 'Bearer TOP_SECRET' } },
+      bad: {},
+    },
+  })))
+  ctx.workingDirectory.get = () => ws
+  await call(ctx, { type: 'enable', name: 'echo' })
+
+  assert.equal(route.kind, 'exact')
+  assert.equal(route.path, '/dsh-mcp-adapter/status')
+  assert.deepEqual(ctx.injected, ['webServer'])
+
+  const read = async () => {
+    let status
+    let headers
+    let body = ''
+    await route.handler(
+      { method: 'GET' },
+      { writeHead(code, h) { status = code; headers = h }, end(chunk) { if (chunk !== undefined) body += chunk } },
+    )
+    return { status, headers, body, json: body === '' ? undefined : JSON.parse(body) }
+  }
+
+  const got = await read()
+  assert.equal(got.status, 200)
+  assert.equal(got.headers['cache-control'], 'no-store')
+  const project = got.json.projects.find(entry => entry.cwd === path.resolve(ws))
+  assert.ok(project, 'status lists the session directory')
+  assert.equal(project.error, undefined)
+  const echo = project.servers.find(server => server.name === 'echo')
+  assert.equal(echo.enabled, true)
+  assert.equal(echo.transport, 'stdio')
+  assert.equal(echo.state, 'connected')
+  assert.equal(echo.toolCount, 3)
+  const web = project.servers.find(server => server.name === 'web')
+  assert.equal(web.enabled, false)
+  assert.equal(web.transport, 'http')
+  const bad = project.servers.find(server => server.name === 'bad')
+  assert.equal(bad.transport, 'invalid')
+  assert.equal(bad.enabled, false)
+  assert.equal(got.json.enabledCount, 1)
+  for (const secret of ['TOP_SECRET', 'SECRET_ARG', 'Bearer']) assert.equal(got.body.includes(secret), false)
+
+  // Disabling flips the flag; the directory is still known from earlier tool calls.
+  await call(ctx, { type: 'disable', name: 'echo' })
+  const after = await (async () => {
+    const next = await read()
+    return next.json.projects.find(entry => entry.cwd === path.resolve(ws)).servers.find(server => server.name === 'echo')
+  })()
+  assert.equal(after.enabled, false)
+  assert.equal(after.state, undefined, 'registered status is not shown for a server that is not enabled')
+
+  // Non-GET methods are rejected with a JSON 405 and no body is produced on HEAD.
+  let methodStatus
+  await route.handler(
+    { method: 'POST' },
+    { writeHead(code) { methodStatus = code }, end() {} },
+  )
+  assert.equal(methodStatus, 405)
+
+  // Disposer removes the route on unload.
+  for (const disposer of ctx.state.disposed) disposer()
+  assert.equal(route, undefined)
+})
+
+test('status route is skipped when the web server is not composed', () => {
+  let calls = 0
+  const ctx = fakeContext()
+  ctx.inject = (names, callback) => { calls += 1; ctx.injected = names; callback(ctx) }
+  // No webServer on ctx: webCtx.webServer.register would throw and is caught.
+  apply(ctx)
+  assert.equal(calls, 1)
+  assert.deepEqual(ctx.injected, ['webServer'])
+})
+
+test('client bundle registers a detail section filtered to the adapter and formats states', async () => {
+  const source = await readFile(path.join(ROOT, 'client.js'), 'utf8')
+  let registration
+  const window = { __ModuleLoader__: { load(spec) { registration = spec } } }
+  new Function('window', source)(window)
+  assert.equal(registration.id, '@zanger/dsh-mcp-adapter')
+
+  // Minimal React stand-in so the bundle can be evaluated without a web shell.
+  let stateQueue = []
+  const fakeReact = {
+    createElement: (type, props, ...children) => ({ type, props, children }),
+    useState: initial => [stateQueue.length > 0 ? stateQueue.shift() : (typeof initial === 'function' ? initial() : initial), () => {}],
+    useEffect: () => { fakeReact.effects += 1 },
+    useRef: value => ({ current: value }),
+    useCallback: fn => fn,
+    effects: 0,
+  }
+  const required = []
+  const mod = registration.factory(spec => { required.push(spec); return fakeReact })
+  assert.deepEqual(required, ['react'])
+  assert.equal(typeof mod.apply, 'function')
+  assert.equal(typeof mod.name, 'string')
+  assert.deepEqual(mod.inject, ['slots', 'locale'])
+
+  let contribution
+  const ctx = {
+    effect(fn) { return fn() },
+    locale: { register(ns, dicts) { ctx.localeNs = ns; ctx.dicts = dicts; return () => {} } },
+    slots: {
+      inject(name, cb) {
+        ctx.slotName = name
+        const result = cb()
+        for (const item of result) contribution = item
+        return () => {}
+      },
+      register(spec, component) { return { spec, component } },
+    },
+  }
+  mod.apply(ctx)
+  assert.equal(ctx.slotName, 'plugins.detail.section')
+  assert.equal(ctx.localeNs, 'dshMcpAdapterStatus')
+  assert.deepEqual(Object.keys(ctx.dicts).sort(), ['en', 'zh'])
+  assert.equal(contribution.spec.id, 'dsh-mcp-adapter.status')
+  assert.equal(contribution.spec.order, 40)
+  assert.equal(contribution.spec.locale, ctx.localeNs)
+
+  const Component = contribution.component
+  const t = (key, params = {}) => {
+    if (params.count !== undefined) return `${key}(${params.count})`
+    if (params.reason !== undefined) return `${key}(${params.reason})`
+    return key
+  }
+
+  // Renders nothing on other plugin detail pages or on item pages.
+  stateQueue = [{ phase: 'idle' }, 0]
+  assert.equal(Component({ subject: { kind: 'bundle', pkg: { name: 'someone-else' } }, t }), null)
+  assert.equal(Component({ subject: { kind: 'item', id: 'x' }, t }), null)
+
+  // Both the bundle page and the row page of the adapter show the section while loading.
+  stateQueue = [{ phase: 'idle' }, 0]
+  const loading = Component({ subject: { kind: 'bundle', pkg: { name: '@zanger/dsh-mcp-adapter' } }, t })
+  assert.equal(loading.type, 'section')
+  assert.equal(JSON.stringify(loading).includes('loading'), true)
+  assert.ok(fakeReact.effects > 0, 'effect requests the status snapshot')
+
+  stateQueue = [{ phase: 'idle' }, 0]
+  assert.ok(Component({ subject: { kind: 'row', pkg: { name: '@zanger/dsh-mcp-adapter' }, row: { rowId: 'dsh-mcp-adapter' } }, t }) !== null)
+
+  // Ready view: enabled server shows its state and badge, disabled one shows only its badge.
+  stateQueue = [{
+    phase: 'ready',
+    data: {
+      ok: true,
+      updatedAt: 1,
+      enabledCount: 1,
+      projects: [{
+        cwd: 'C:/ws/demo', scope: 'deadbeef', servers: [
+          { name: 'echo', registration: 'echo__deadbeef', transport: 'stdio', enabled: true, state: 'connected', toolCount: 3 },
+          { name: 'web', registration: 'web__deadbeef', transport: 'http', enabled: false },
+        ],
+      }],
+    },
+  }, 0]
+  const text = JSON.stringify(Component({ subject: { kind: 'bundle', pkg: { name: '@zanger/dsh-mcp-adapter' } }, t }))
+  assert.ok(text.includes('badgeEnabled'))
+  assert.ok(text.includes('stateConnected(3)'))
+  assert.ok(text.includes('badgeDisabled'))
+  assert.ok(text.includes('transportStdio'))
+  assert.ok(text.includes('transportHttp'))
+
+  // Error view reports the reason instead of throwing.
+  stateQueue = [{ phase: 'error', reason: 'HTTP 503' }, 0]
+  const failed = JSON.stringify(Component({ subject: { kind: 'bundle', pkg: { name: '@zanger/dsh-mcp-adapter' } }, t }))
+  assert.ok(failed.includes('HTTP 503'))
+})

@@ -24,6 +24,12 @@ export const inject = ['tools', 'mcpManager', 'workingDirectory']
 /** Largest `.mcp.json` document the adapter accepts, in bytes. */
 export const MAX_CONFIG_BYTES = 1024 * 1024
 
+/** Same-origin HTTP route the web client reads its status snapshot from. */
+export const STATUS_ROUTE = '/dsh-mcp-adapter/status'
+
+/** Message readConfig returns when the directory declares no `.mcp.json`. */
+const MISSING_CONFIG = '.mcp.json not found in the current directory.'
+
 /** DSH's contract for a manager registration key / model-facing namespace. */
 const SERVER_NAME_MAX = 32
 
@@ -213,6 +219,16 @@ export function apply(ctx) {
   /** registration name → enabled server. */
   const enabled = new Map()
 
+  /** Session directories seen by tool calls, so the status view can list them without a live Session. */
+  const knownDirs = new Map()
+  /** Case-folded dedupe key on Windows, exact path elsewhere. */
+  const dirKey = directory => (process.platform === 'win32' ? directory.toLowerCase() : directory)
+  function rememberDir(directory) {
+    if (typeof directory !== 'string' || directory === '') return
+    const key = dirKey(directory)
+    if (!knownDirs.has(key)) knownDirs.set(key, directory)
+  }
+
   /** Serialize mutating actions (enable/disable/search) so registrations never race. */
   let queue = Promise.resolve()
   function exclusive(task) {
@@ -224,7 +240,130 @@ export function apply(ctx) {
   /** Resolve the calling agent's session directory (fall back to process.cwd()). */
   function cwdOf(agent) {
     const directory = agent === undefined ? undefined : ctx.workingDirectory?.get(agent.session)
-    return typeof directory === 'string' && directory !== '' ? directory : process.cwd()
+    const cwd = typeof directory === 'string' && directory !== '' ? directory : process.cwd()
+    rememberDir(cwd)
+    return cwd
+  }
+
+  /**
+   * Build the read-only snapshot shown by the web client. It never exposes
+   * commands, arguments, environment variables, or headers — only names,
+   * transports, and enabled/connection state.
+   */
+  async function statusSnapshot(signal) {
+    const dirs = new Map()
+    const addDir = directory => {
+      if (typeof directory !== 'string' || directory === '') return
+      const key = dirKey(directory)
+      if (!dirs.has(key)) dirs.set(key, directory)
+    }
+    for (const directory of knownDirs.values()) addDir(directory)
+    for (const server of enabled.values()) addDir(server.cwd)
+    try {
+      if (typeof ctx.workingDirectory?.defaultDirectory === 'string') addDir(ctx.workingDirectory.defaultDirectory)
+    } catch { /* optional directory source */ }
+    const sessions = typeof ctx.get === 'function' ? ctx.get('sessions') : undefined
+    if (sessions !== undefined && typeof sessions.list === 'function') {
+      try {
+        for (const session of sessions.list()) {
+          try { addDir(ctx.workingDirectory.get(session)) } catch { /* skip unreadable session */ }
+        }
+      } catch { /* session listing is best-effort */ }
+    }
+
+    let managerViews = []
+    if (typeof ctx.mcpManager.list === 'function') {
+      try { managerViews = ctx.mcpManager.list() } catch { managerViews = [] }
+    }
+    const managerByName = new Map()
+    for (const view of Array.isArray(managerViews) ? managerViews : []) {
+      if (view !== null && typeof view === 'object' && typeof view.name === 'string') managerByName.set(view.name, view)
+    }
+
+    const projects = []
+    for (const cwd of [...dirs.values()].sort((a, b) => dirKey(a).localeCompare(dirKey(b)))) {
+      const config = await readConfig(cwd, signal)
+      const scope = scopeTag(cwd)
+      const entries = config.entries ?? new Map()
+      const listed = [...entries.entries()].map(([name, entry]) => {
+        const registration = registrationName(name, cwd)
+        const isEnabled = enabled.has(registration)
+        const view = isEnabled ? managerByName.get(registration) : undefined
+        const state = typeof view?.status?.state === 'string' ? view.status.state : undefined
+        return {
+          name,
+          registration,
+          transport: entry.invalid !== undefined ? 'invalid' : entry.transport === 'streamable-http' ? 'http' : 'stdio',
+          enabled: isEnabled,
+          ...(state === undefined ? {} : { state }),
+          ...(typeof view?.status?.toolCount === 'number' ? { toolCount: view.status.toolCount } : {}),
+        }
+      })
+      // Servers enabled from this directory whose key is no longer declared are still shown.
+      const known = new Set(listed.map(server => server.name))
+      for (const server of enabled.values()) {
+        if (server.scope !== scope || known.has(server.serverName)) continue
+        const view = managerByName.get(registrationName(server.serverName, cwd))
+        const state = typeof view?.status?.state === 'string' ? view.status.state : 'unknown'
+        listed.push({
+          name: server.serverName,
+          registration: registrationName(server.serverName, cwd),
+          transport: 'unknown',
+          enabled: true,
+          state,
+          ...(typeof view?.status?.toolCount === 'number' ? { toolCount: view.status.toolCount } : {}),
+        })
+      }
+      if (listed.length > 0 || config.error !== undefined) {
+        projects.push({
+          cwd,
+          scope,
+          ...(config.error === undefined ? {} : { error: config.error }),
+          servers: listed.sort((a, b) => a.name.localeCompare(b.name)),
+        })
+      }
+    }
+    return {
+      ok: true,
+      updatedAt: Date.now(),
+      projects,
+      enabledCount: [...enabled.values()].length,
+    }
+  }
+
+  /**
+   * Register the optional web status route when a web server is present.
+   * The composition without `webServer` (CLI/TUI) is unaffected; the route's
+   * default admission policy requires an authenticated browser Peer.
+   */
+  if (typeof ctx.inject === 'function') {
+    ctx.inject(['webServer'], (webCtx) => {
+      try {
+        webCtx.effect(() => webCtx.webServer.register({
+          kind: 'exact',
+          path: STATUS_ROUTE,
+          handler: async (req, res) => {
+            if (req.method !== 'GET' && req.method !== 'HEAD') {
+              res.writeHead(405, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+              res.end(JSON.stringify({ ok: false, error: 'method not allowed' }))
+              return
+            }
+            try {
+              const body = JSON.stringify(await statusSnapshot())
+              res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+              if (req.method === 'HEAD') res.end()
+              else res.end(body)
+            } catch (error) {
+              res.writeHead(500, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' })
+              res.end(JSON.stringify({ ok: false, error: messageOf(error) }))
+            }
+          },
+        }), 'dsh-mcp-adapter.status-route')
+      } catch (error) {
+        // A duplicate route or a non-web server must not break the mcp tool.
+        console.warn(`dsh-mcp-adapter: status route unavailable (${messageOf(error)})`)
+      }
+    })
   }
 
   /** Read `<cwd>/.mcp.json`; returns { entries } or { error }. */
@@ -235,7 +374,7 @@ export function apply(ctx) {
       info = await stat(file, { signal })
     } catch (error) {
       if (error?.name === 'AbortError') throw error
-      return { error: '.mcp.json not found in the current directory.' }
+      return { error: MISSING_CONFIG }
     }
     if (!info.isFile()) return { error: '.mcp.json exists but is not a regular file.' }
     if (info.size > MAX_CONFIG_BYTES) {

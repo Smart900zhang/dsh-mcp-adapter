@@ -73,6 +73,16 @@ Requires DSH ≥ 0.2.0.
 
 3. After `enable`, the result names the server's registration namespace, and its tools appear as `mcp__<registration>__<tool>` with a `mcp__<registration>__load_tools` loader, cataloged in the system prompt. Call them like any other tool.
 
+### Web GUI status card
+
+When the DSH Web GUI is used (a `webServer` is composed), the adapter adds a read-only **MCP servers (.mcp.json)** card to its own plugin detail page (**Plugins → MCP Adapter (.mcp.json)**). For every session directory that has been read (by the `mcp` tool or by a live session), the card lists the servers declared in its `.mcp.json` with:
+
+- the server name and transport (`stdio` / `http`, or "invalid entry" when it has neither `command` nor `url`);
+- an **Enabled / Disabled** badge reflecting whether this DSH process has the server registered by the adapter;
+- for enabled servers, the manager's live connection state (`connected · N tools`, `connecting`, `closed`, `failed`, `waiting for credentials`, `waiting for authorization`, `disabled`).
+
+**Refresh** re-reads the host snapshot from the authenticated route `GET /dsh-mcp-adapter/status` (same-origin; `Cache-Control: no-store`). The snapshot only contains directory names, server names, transports, enabled flags, and connection state — never commands, arguments, environment variables, or headers. Without a web server (CLI/TUI) the route is not registered and the `mcp` tool works as before. A freshly installed version needs one client reload (restart the DSH app if the Plugins page does not pick up the new client bundle) before the card appears.
+
 ### Behavior notes
 
 - Enabled servers live for the plugin's lifetime; disabling or removing the plugin unmounts them.
@@ -144,6 +154,16 @@ Claude Code 和 CodeBuddy 都支持在项目根目录放一个 `.mcp.json` 来�
    | `reload` | — | 重新读取 `.mcp.json`（已启用的服务器保持运行；修改过的条目在下次 disable/enable 时生效） |
 
 3. `enable` 之后，结果中给出该服务器的注册命名空间，其工具以 `mcp__<registration>__<工具>` 的形式出现，并附带一个 `mcp__<registration>__load_tools` 加载器（目录编入系统提示）。之后即可像普通工具一样调用。
+
+### Web GUI 状态卡片
+
+在 DSH Web GUI 中（组合里存在 `webServer` 时），适配器会在自己的插件详情页（**插件 → MCP 适配器（.mcp.json）**）添加一个只读的 **MCP 服务器（.mcp.json）** 卡片。对每个被读取过的会话目录（由 `mcp` 工具或当前存活的会话触发），卡片列出其 `.mcp.json` 中声明的服务器：
+
+- 服务器名称与传输方式（`stdio` / `http`；既无 `command` 也无 `url` 时显示"无效条目"）；
+- **已启用 / 未启用** 徽标，对应当前 DSH 进程中适配器是否已注册该服务器；
+- 已启用的服务器还会显示管理器的实时连接状态（`已连接 · N 个工具`、`连接中`、`已关闭`、`失败`、`等待凭据`、`等待授权`、`已禁用`）。
+
+**刷新** 会通过已认证的同源路由 `GET /dsh-mcp-adapter/status`（`Cache-Control: no-store`）重新读取宿主快照。快照只包含目录名、服务器名、传输方式、启用标志和连接状态，绝不包含命令、参数、环境变量或请求头。没有 web 服务器（CLI/TUI）时不会注册该路由，`mcp` 工具照常工作。新安装的版本需要刷新一次客户端（若插件页未加载新的客户端 bundle，请重启 DSH 应用）后卡片才会出现。
 
 ### 行为说明
 
