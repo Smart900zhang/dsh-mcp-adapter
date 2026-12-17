@@ -1,4 +1,4 @@
-# @local/dsh-mcp-adapter
+# @zanger/dsh-mcp-adapter
 
 Connects Claude Code style `.mcp.json` project MCP servers to the Harness MCP manager.
 
