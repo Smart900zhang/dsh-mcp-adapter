@@ -2,7 +2,7 @@
   "name": "@zanger/dsh-mcp-adapter",
   "version": "0.1.2",
   "scripts": {
-    "test": "node --test tests/"
+    "test": "node --test \"tests/**/*.test.mjs\""
   },
   "type": "module",
   "description": "Connects Claude Code style .mcp.json servers in the session directory to the DSH MCP manager: list, probe, enable (on-demand tools), disable, reload",
