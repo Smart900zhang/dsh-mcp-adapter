@@ -2,6 +2,11 @@
   "format": 1,
   "title": { "en": "zanger's DSH plugins", "zh": "zanger 的 DSH 插件" },
   "description": { "en": "Community plugins by zanger", "zh": "zanger 发布的社区插件" },
+  "metadata": {
+    "categories": {
+      "tools": { "title": { "en": "Tools", "zh": "工具" } }
+    }
+  },
   "plugins": [
     {
       "name": "@zanger/dsh-mcp-adapter",
