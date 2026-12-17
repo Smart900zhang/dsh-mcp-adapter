@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "MCP adapter (.mcp.json)",
-    "description": "Connects Claude Code style .mcp.json servers in the session's current directory to the MCP manager. Adds the mcp tool: list, search, enable, disable, and reload project MCP servers; enabled servers mount their tools on demand in the mcp__<name>__ namespace. Enable a server from .mcp.json before calling its mcp__<name>__* tools.",
+    "description": "Connects Claude Code style .mcp.json servers in the session's current directory to the MCP manager. Adds the mcp tool: list, search, enable, disable, and reload project MCP servers; enabled servers mount their tools on demand under a per-directory registration namespace. Enable a server from .mcp.json and use the namespace reported by the enable result before calling its tools.",
     "detail": "docs/DETAIL.md"
   },
   "mcp_adapter": {
@@ -11,7 +11,7 @@
     "enabled_list": "Currently enabled servers: {{list}}.",
     "none_enabled": "No servers enabled yet.",
     "available_list": "Available servers in .mcp.json: {{list}}.",
-    "enabled_one": "Server \"{{name}}\" enabled. Its tools mount on demand in the mcp__{{name}}__ namespace; the on-demand catalog appears in the system prompt, and mcp__{{name}}__load_tools loads specific tools.",
+    "enabled_one": "Server \"{{name}}\" enabled. Its tools mount on demand in the mcp__{{registration}}__ namespace; the on-demand catalog appears in the system prompt, and mcp__{{registration}}__load_tools loads specific tools.",
     "enabled_not_found": "Server \"{{name}}\" is not declared in .mcp.json. Available: {{list}}.",
     "disabled_one": "Server \"{{name}}\" disabled and its tools withdrawn.",
     "disabled_not_enabled": "Server \"{{name}}\" is not currently enabled.",
@@ -23,6 +23,7 @@
     "error_read": "Failed to read .mcp.json: {{reason}}.",
     "error_invalid": ".mcp.json is not valid JSON or does not contain a mcpServers object.",
     "error_transport": "Server \"{{name}}\" has neither command nor url; cannot determine transport.",
+    "error_registration": "Server \"{{name}}\" could not be registered: {{reason}}",
     "error_manager": "MCP manager operation failed: {{reason}}."
   }
 }

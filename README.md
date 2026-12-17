@@ -71,13 +71,14 @@ Requires DSH ≥ 0.2.0.
    | `disable <name>` | server name | Unmount the server |
    | `reload` | — | Re-read `.mcp.json` (enabled servers keep running; edited entries apply on the next disable/enable) |
 
-3. After `enable`, the server's tools appear as `mcp__<name>__<tool>` with a `mcp__<name>__load_tools` loader, cataloged in the system prompt. Call them like any other tool.
+3. After `enable`, the result names the server's registration namespace, and its tools appear as `mcp__<registration>__<tool>` with a `mcp__<registration>__load_tools` loader, cataloged in the system prompt. Call them like any other tool.
 
 ### Behavior notes
 
 - Enabled servers live for the plugin's lifetime; disabling or removing the plugin unmounts them.
-- Registration names are sanitized to the manager's `[A-Za-z0-9_-]{1,32}` contract and suffixed with an 8-hex hash of the config directory, so two projects may use the same server key without colliding.
-- stdio children receive their declared `env` plus a minimal standard environment (`PATH`, `HOME`, `TEMP`, ...); secret-like harness variables are never inherited.
+- Registration names are sanitized to the manager's `[A-Za-z0-9_-]{1,32}` contract and suffixed with an 8-hex hash of the config directory, so two projects may use the same server key without colliding; keys that change under sanitization, or that are too long, also carry a short hash of the original key.
+- `${VAR}` and `${VAR:-default}` references in `command`, `args`, `env`, `cwd`, `url`, and `headers` are expanded from the harness environment when a server is enabled or probed (a plain reference to an unset variable refuses the registration and names that variable). DSH `${credential:REF}` tokens are left for the MCP client to resolve at runtime.
+- stdio children receive their declared `env` over the MCP client's own scrubbed parent environment (so the platform's `PATH`, `HOME`, `TEMP`, ... stay available, while secret-like harness variables stay out). An omitted `cwd` is the session directory holding `.mcp.json`; a relative one resolves against it.
 - No OAuth sign-in for `.mcp.json` servers in v1.
 
 ### Links
@@ -142,13 +143,14 @@ Claude Code 和 CodeBuddy 都支持在项目根目录放一个 `.mcp.json` 来�
    | `disable <名称>` | 服务器名 | 卸载该服务器 |
    | `reload` | — | 重新读取 `.mcp.json`（已启用的服务器保持运行；修改过的条目在下次 disable/enable 时生效） |
 
-3. `enable` 之后，服务器的工具以 `mcp__<名称>__<工具>` 的形式出现，并附带一个 `mcp__<名称>__load_tools` 加载器（目录编入系统提示）。之后即可像普通工具一样调用。
+3. `enable` 之后，结果中给出该服务器的注册命名空间，其工具以 `mcp__<registration>__<工具>` 的形式出现，并附带一个 `mcp__<registration>__load_tools` 加载器（目录编入系统提示）。之后即可像普通工具一样调用。
 
 ### 行为说明
 
 - 已启用的服务器在插件的生命周期内存活；禁用或移除插件时会一并卸载。
-- 注册名会被净化为管理器的 `[A-Za-z0-9_-]{1,32}` 约定，并追加配置目录的 8 位十六进制哈希后缀，因此两个项目可以用同一个服务器键而互不冲突。
-- stdio 子进程只继承声明的 `env` 加最小标准环境（`PATH`、`HOME`、`TEMP`……）；harness 的机密类变量永远不会被继承。
+- 注册名会被净化为管理器的 `[A-Za-z0-9_-]{1,32}` 约定，并追加配置目录的 8 位十六进制哈希后缀，因此两个项目可以用同一个服务器键而互不冲突；经过净化会变化、或过长的键还会追加一段原键的短哈希。
+- `command`、`args`、`env`、`cwd`、`url`、`headers` 中的 `${VAR}` 与 `${VAR:-default}` 引用会在启用/探测时从 harness 环境展开（无默认值的引用若变量未设置，会拒绝注册并指出变量名）。DSH 的 `${credential:REF}` 令牌保持原样，交由 MCP 客户端在运行时解析。
+- stdio 子进程声明的 `env` 叠加在 MCP 客户端自带的脱敏父环境之上（平台 `PATH`、`HOME`、`TEMP`……仍可用，harness 的机密类变量仍不会传入）。省略 `cwd` 时使用 `.mcp.json` 所在会话目录；相对 `cwd` 相对该目录解析。
 - v1 暂不支持 `.mcp.json` 服务器的 OAuth 登录。
 
 ### 链接
