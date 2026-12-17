@@ -1,0 +1,28 @@
+{
+  "meta": {
+    "title": "MCP 适配器（.mcp.json）",
+    "description": "将会话当前目录下 Claude Code 风格的 .mcp.json 服务器接入 MCP 管理器。新增 mcp 工具：列出、探测、启用、停用和重载项目 MCP 服务器；启用的服务器按需挂载工具到 mcp__<name>__ 命名空间。调用 mcp__<name>__* 工具前需先在 .mcp.json 中启用对应服务器。",
+    "detail": "docs/DETAIL.zh.md"
+  },
+  "mcp_adapter": {
+    "catalog_title": "项目 MCP 服务器（来自 .mcp.json）",
+    "no_config": "会话当前目录下未找到 .mcp.json。请创建一个包含 mcpServers 对象的文件：{ \"名称\": { \"command\": \"...\", \"args\": [...], \"env\": {...} } } 或 { \"名称\": { \"url\": \"https://...\" } }，然后调用 mcp 工具并指定 action \"reload\"。",
+    "empty": ".mcp.json 未声明任何服务器。",
+    "enabled_list": "当前已启用的服务器：{{list}}。",
+    "none_enabled": "尚未启用任何服务器。",
+    "available_list": ".mcp.json 中可用的服务器：{{list}}。",
+    "enabled_one": "服务器 \"{{name}}\" 已启用。其工具按需挂载到 mcp__{{name}}__ 命名空间；按需目录出现在系统提示中，mcp__{{name}}__load_tools 可加载具体工具。",
+    "enabled_not_found": "服务器 \"{{name}}\" 未在 .mcp.json 中声明。可用：{{list}}。",
+    "disabled_one": "服务器 \"{{name}}\" 已停用，其工具已撤下。",
+    "disabled_not_enabled": "服务器 \"{{name}}\" 当前未启用。",
+    "reloaded": "已重新读取 .mcp.json：{{enabled}}。",
+    "reloaded_after_change": ".mcp.json 自上次读取后已变更。已启用集合保持不变：{{enabled}}。如需应用变更请调用 enable/disable。",
+    "search_probing": "正在探测服务器 \"{{name}}\"...",
+    "search_result": "服务器 \"{{name}}\" 探测结果：{{state}}。工具：{{tools}}。",
+    "search_failed": "服务器 \"{{name}}\" 探测失败：{{reason}}。",
+    "error_read": "读取 .mcp.json 失败：{{reason}}。",
+    "error_invalid": ".mcp.json 不是有效 JSON，或不含 mcpServers 对象。",
+    "error_transport": "服务器 \"{{name}}\" 既无 command 也无 url，无法确定传输方式。",
+    "error_manager": "MCP 管理器操作失败：{{reason}}。"
+  }
+}

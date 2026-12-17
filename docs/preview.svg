@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="300" viewBox="0 0 640 300">
+  <rect width="640" height="300" rx="0" fill="#0f172a"/>
+  <!-- window header -->
+  <rect x="24" y="24" width="592" height="34" rx="8" fill="#1e293b"/>
+  <circle cx="44" cy="41" r="6" fill="#f87171"/>
+  <circle cx="62" cy="41" r="6" fill="#fbbf24"/>
+  <circle cx="80" cy="41" r="6" fill="#34d399"/>
+  <text x="320" y="46" font-family="Segoe UI, sans-serif" font-size="14" fill="#94a3b8" text-anchor="middle">Session — E:\project</text>
+  <!-- tool call 1: list -->
+  <rect x="24" y="72" width="300" height="92" rx="10" fill="#1e293b"/>
+  <text x="40" y="96" font-family="Consolas, monospace" font-size="13" fill="#38bdf8">mcp · list</text>
+  <text x="40" y="118" font-family="Consolas, monospace" font-size="12" fill="#e2e8f0">Available servers in .mcp.json:</text>
+  <text x="40" y="138" font-family="Consolas, monospace" font-size="12" fill="#e2e8f0">echo · Currently enabled: —</text>
+  <!-- tool call 2: enable -->
+  <rect x="316" y="72" width="300" height="92" rx="10" fill="#1e293b"/>
+  <text x="332" y="96" font-family="Consolas, monospace" font-size="13" fill="#38bdf8">mcp · enable "echo"</text>
+  <text x="332" y="118" font-family="Consolas, monospace" font-size="12" fill="#e2e8f0">Server "echo" enabled.</text>
+  <text x="332" y="138" font-family="Consolas, monospace" font-size="12" fill="#a5b4fc">tools mount on demand:</text>
+  <!-- tool result -->
+  <rect x="24" y="180" width="592" height="46" rx="10" fill="#1e293b"/>
+  <text x="40" y="202" font-family="Consolas, monospace" font-size="12" fill="#e2e8f0">mcp__echo__echo({ message: "hello from .mcp.json" })</text>
+  <text x="40" y="219" font-family="Consolas, monospace" font-size="12" fill="#34d399">→ "hello from .mcp.json"</text>
+  <!-- .mcp.json snippet -->
+  <rect x="24" y="240" width="592" height="40" rx="10" fill="#1e293b"/>
+  <text x="40" y="264" font-family="Consolas, monospace" font-size="12" fill="#94a3b8">.mcp.json  { "mcpServers": { "echo": { "command": "node", "args": ["server.mjs"] } } }</text>
+</svg>

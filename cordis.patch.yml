@@ -1,0 +1,4 @@
+- insert:
+    - id: dsh-mcp-adapter
+      name: '@local/dsh-mcp-adapter'
+      config: {}

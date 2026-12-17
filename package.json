@@ -1,0 +1,31 @@
+{
+  "name": "@zanger/dsh-mcp-adapter",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Connects Claude Code style .mcp.json servers in the session directory to the DSH MCP manager: list, probe, enable (on-demand tools), disable, reload",
+  "keywords": ["dsh", "mcp", "mcp-json", "claude-code", "plugin"],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Smart900zhang/dsh-mcp-adapter.git"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md"
+  ],
+  "engines": {
+    "dsh": ">=0.2.0"
+  },
+  "dsh": {
+    "bundle": { "patch": "./cordis.patch.yml" }
+  }
+}
