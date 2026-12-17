@@ -197,11 +197,10 @@ export function registrationName(serverName, cwd) {
 
 /** One enabled server: where it came from, its display key, and its disposer. */
 class EnabledServer {
-  constructor(cwd, serverName, registration, dispose) {
+  constructor(cwd, serverName, dispose) {
     this.cwd = cwd
     this.scope = scopeTag(cwd)
     this.serverName = serverName
-    this.registration = registration
     this.dispose = dispose
   }
 }
@@ -338,7 +337,7 @@ export function apply(ctx) {
     }
     try {
       const dispose = ctx.mcpManager.register(regName, registration)
-      enabled.set(regName, new EnabledServer(cwd, serverArg, regName, dispose))
+      enabled.set(regName, new EnabledServer(cwd, serverArg, dispose))
     } catch (error) {
       return { text: line(table, 'error_manager', { reason: messageOf(error) }) }
     }
