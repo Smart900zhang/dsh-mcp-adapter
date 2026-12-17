@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "title": { "en": "zanger's DSH plugins", "zh": "zanger 的 DSH 插件" },
+  "description": { "en": "Community plugins by zanger", "zh": "zanger 发布的社区插件" },
+  "plugins": [
+    {
+      "name": "@zanger/dsh-mcp-adapter",
+      "title": { "en": "MCP Adapter (.mcp.json)", "zh": "MCP 适配器（.mcp.json）" },
+      "description": {
+        "en": "Connects Claude Code style .mcp.json servers in the session directory to the MCP manager: list, probe, enable (on-demand tools), disable, reload.",
+        "zh": "将会话目录中 Claude Code 风格的 .mcp.json 服务器接入 MCP 管理器：list、probe、enable（按需工具）、disable、reload。"
+      },
+      "icon": "icons/dsh-mcp-adapter.svg",
+      "author": "zanger",
+      "homepage": "https://github.com/Smart900zhang/dsh-mcp-adapter#readme",
+      "repository": { "url": "https://github.com/Smart900zhang/dsh-mcp-adapter" },
+      "metadata": {
+        "category": "tools",
+        "keywords": ["dsh", "mcp", "mcp-json", "claude-code", "plugin"]
+      },
+      "versions": [
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797499793,
+          "source": { "type": "npm" },
+          "engines": { "dsh": ">=0.2.0" }
+        },
+        {
+          "version": "0.1.0",
+          "publishTimestamp": 1797499793,
+          "source": {
+            "type": "git",
+            "url": "https://github.com/Smart900zhang/dsh-mcp-adapter",
+            "commit": "64ea9edcaa208176d3c9b1031bee5cf8678f3adf"
+          },
+          "engines": { "dsh": ">=0.2.0" }
+        }
+      ]
+    }
+  ]
+}
