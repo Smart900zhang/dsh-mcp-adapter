@@ -1,5 +1,5 @@
 /**
- * @local/dsh-mcp-adapter — Claude Code style .mcp.json adapter for the DSH MCP manager.
+ * @zanger/dsh-mcp-adapter — Claude Code / CodeBuddy style .mcp.json adapter for the DSH MCP manager.
  *
  * Registers one proxy tool `mcp` that reads `<session cwd>/.mcp.json`, and
  * registers/unregisters its servers with `ctx.mcpManager` on demand, always with
