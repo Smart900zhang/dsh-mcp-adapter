@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import {
   apply,
@@ -15,7 +16,8 @@ import {
   MAX_CONFIG_BYTES,
 } from '../index.js'
 
-const ROOT = 'E:/dshWorkspaceTemp/dsh-mcp-adapter'
+/** Package root, derived from this test file so the suite runs from any checkout location. */
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 test('parseMcpJson: stdio + http shapes, invalid JSON and empty objects', () => {
   const ok = parseMcpJson(JSON.stringify({
